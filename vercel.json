@@ -20,15 +20,6 @@
           "value": "/"
         }
       ]
-    },
-    {
-      "source": "/(.*\\.(js|mjs))",
-      "headers": [
-        {
-          "key": "Content-Type",
-          "value": "application/javascript"
-        }
-      ]
     }
   ]
 }
