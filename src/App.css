@@ -1,0 +1,282 @@
+.app {
+  min-height: 100vh;
+  padding: 32px 20px 40px;
+  max-width: 960px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.app-header {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.app-header h1 {
+  margin: 6px 0 0;
+  font-size: 2rem;
+  line-height: 1.2;
+}
+
+.eyebrow {
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  font-size: 0.72rem;
+  color: #5f6f5f;
+  margin: 0;
+}
+
+.nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.nav button {
+  border: 1px solid #c8d0c4;
+  background: #f4f6f1;
+  color: #1f2a1f;
+  padding: 10px 16px;
+  border-radius: 999px;
+  transition: all 150ms ease;
+}
+
+.nav button.active,
+.nav button:hover {
+  background: #2f3f2f;
+  color: #f6f7f2;
+  border-color: #2f3f2f;
+}
+
+.app-main {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.card {
+  background: #ffffff;
+  border-radius: 18px;
+  padding: 22px;
+  box-shadow: 0 8px 20px rgba(25, 35, 25, 0.08);
+  border: 1px solid #e3e8df;
+}
+
+.card h2 {
+  margin: 0 0 14px;
+  font-size: 1.3rem;
+}
+
+.card-header {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.date-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+
+.date-picker label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.9rem;
+  color: #5c6a5c;
+}
+
+.date-picker input[type='date'] {
+  border: 1px solid #c8d0c4;
+  border-radius: 10px;
+  padding: 8px 10px;
+  font-size: 0.95rem;
+}
+
+.activity-grid {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  margin-top: 16px;
+}
+
+.activity-toggle {
+  border: 1px solid #d2d9cf;
+  border-radius: 14px;
+  padding: 12px 14px;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  cursor: pointer;
+  background: #f8faf6;
+  transition: all 150ms ease;
+}
+
+.activity-toggle input {
+  accent-color: #2f3f2f;
+}
+
+.activity-toggle.checked {
+  border-color: #2f3f2f;
+  background: #edf3ea;
+}
+
+.slider-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.slider-row {
+  display: grid;
+  grid-template-columns: 1fr 2fr auto;
+  gap: 12px;
+  align-items: center;
+}
+
+.slider-label {
+  font-weight: 600;
+}
+
+.slider-value {
+  font-weight: 600;
+  color: #2f3f2f;
+}
+
+.action-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.primary {
+  background: #2f3f2f;
+  color: #f6f7f2;
+  border: none;
+  padding: 12px 18px;
+  border-radius: 12px;
+  font-weight: 600;
+}
+
+.status {
+  color: #5b6c5b;
+  font-size: 0.95rem;
+}
+
+.empty-state {
+  margin: 0;
+  color: #738173;
+  font-size: 0.95rem;
+}
+
+.insights-list {
+  display: grid;
+  gap: 14px;
+  margin-top: 12px;
+}
+
+.insight-row {
+  border: 1px solid #e2e8de;
+  border-radius: 14px;
+  padding: 16px;
+  background: #fbfcfa;
+  display: grid;
+  gap: 6px;
+}
+
+.insight-row strong {
+  font-size: 1.05rem;
+}
+
+.insight-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  color: #5c6a5c;
+  font-size: 0.9rem;
+}
+
+.settings-grid {
+  display: grid;
+  gap: 16px;
+}
+
+.settings-row {
+  display: grid;
+  gap: 12px;
+}
+
+.settings-row label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.9rem;
+  color: #5c6a5c;
+}
+
+.settings-row input,
+.settings-row button,
+.settings-row select {
+  border: 1px solid #c8d0c4;
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 0.95rem;
+}
+
+.activity-list {
+  display: grid;
+  gap: 10px;
+}
+
+.activity-item {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 10px;
+  align-items: center;
+  border: 1px solid #e2e8de;
+  border-radius: 12px;
+  padding: 10px 12px;
+  background: #f9fbf7;
+}
+
+.activity-item button {
+  border: none;
+  background: #f0f3ef;
+  padding: 8px 10px;
+  border-radius: 10px;
+}
+
+.activity-item button:hover {
+  background: #e2e8de;
+}
+
+.app-footer {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  color: #5c6a5c;
+  font-size: 0.9rem;
+  border-top: 1px solid #e0e6dc;
+  padding-top: 16px;
+}
+
+@media (min-width: 768px) {
+  .app-header {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .card-header {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+  }
+}
