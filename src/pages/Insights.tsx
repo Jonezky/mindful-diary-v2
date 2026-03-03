@@ -1,7 +1,7 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import type { ElementType } from 'react'
-import { Box, Flex, Heading, Spacer, Text, VStack } from '@chakra-ui/react'
-import { Clock, Leaf, Moon, Smile, TrendingDown, TrendingUp, Zap } from 'lucide-react'
+import { Box, Flex, Heading, Text, VStack } from '@chakra-ui/react'
+import { ArrowDown, ArrowUp, Leaf, Moon, Smile, Zap } from 'lucide-react'
 import {
   buildLaggedPairs,
   entriesNeededForSignificance,
@@ -18,15 +18,16 @@ import {
 
 const MIN_TOTAL_ENTRIES = 10
 const MIN_ACTIVITY_COUNT = 5
-const EMERGING_MIN_R = 0.2
+const MIN_DISPLAY_R = 0.35
 const SIGNIFICANCE_ALPHA = 0.05
+const EMERGING_HIDE_THRESHOLD = 3
+const EMERGING_MAX_ENTRIES_NEEDED = 30
+const EMERGING_ENTRIES_NEEDED_DISPLAY_MAX = 15
 
 type InsightsProps = {
   activities: Activity[]
   entries: Record<string, Entry>
 }
-
-type Strength = 'moderate' | 'strong' | 'very-strong'
 
 type InsightItem = {
   xLabel: string
@@ -39,7 +40,6 @@ type InsightItem = {
   pValue: number | null
   entriesNeeded: number | null
   activityImbalanced: boolean
-  strength: Strength | null
   direction: 'positive' | 'negative' | null
   lag: 0 | 1
 }
@@ -61,7 +61,7 @@ const buildInsightItem = (
   const absR = correlation !== null ? Math.abs(correlation) : 0
   const pValue = correlation !== null ? pearsonPValue(correlation, sampleSize) : null
   const entriesNeeded =
-    correlation !== null && absR >= EMERGING_MIN_R
+    correlation !== null && absR >= MIN_DISPLAY_R
       ? entriesNeededForSignificance(correlation, sampleSize)
       : null
 
@@ -69,15 +69,6 @@ const buildInsightItem = (
     yesCount !== undefined && noCount !== undefined
       ? yesCount < MIN_ACTIVITY_COUNT || noCount < MIN_ACTIVITY_COUNT
       : false
-
-  const strength: Strength | null =
-    pValue !== null && pValue < SIGNIFICANCE_ALPHA && !activityImbalanced
-      ? absR >= 0.7
-        ? 'very-strong'
-        : absR >= 0.5
-          ? 'strong'
-          : 'moderate'
-      : null
 
   const direction =
     correlation === null ? null : correlation > 0 ? 'positive' : 'negative'
@@ -128,7 +119,6 @@ const buildInsightItem = (
     pValue,
     entriesNeeded,
     activityImbalanced,
-    strength,
     direction,
     lag,
   }
@@ -146,26 +136,151 @@ const MetricIcon = ({ metricKey }: { metricKey: MetricKey }) => {
   return <Icon size={13} />
 }
 
-const StrengthDots = ({
-  strength,
-  color,
+type CorrelationRowVariant = 'confirmed' | 'emerging'
+
+const CorrelationRow = ({
+  insight,
+  variant = 'confirmed',
 }: {
-  strength: Strength
-  color: string
+  insight: InsightItem
+  variant?: CorrelationRowVariant
 }) => {
-  const filled = strength === 'very-strong' ? 3 : strength === 'strong' ? 2 : 1
+  const isPositive = insight.direction === 'positive'
+  const absR = Math.abs(insight.correlation ?? 0)
+  const rFormatted =
+    insight.correlation !== null
+      ? (insight.correlation >= 0 ? '+' : '') + insight.correlation.toFixed(2)
+      : '—'
+
+  const pillGradient =
+    variant === 'emerging'
+      ? 'linear-gradient(to right, var(--chakra-colors-sage-200), var(--chakra-colors-sage-300))'
+      : isPositive
+        ? 'linear-gradient(to right, var(--chakra-colors-green-300), var(--chakra-colors-green-400))'
+        : 'linear-gradient(to right, var(--chakra-colors-red-300), var(--chakra-colors-red-400))'
+
+  const labelColor = variant === 'emerging' ? 'sage.500' : 'sage.800'
+
   return (
-    <Flex gap="3px" align="center">
-      {[0, 1, 2].map((i) => (
+    <Flex align="center" gap={3} py={2}>
+      {/* Predictor label — fixed width so pills align */}
+      <Box w="140px" flexShrink={0} overflow="hidden">
+        <Flex align="center" gap={1}>
+          {insight.xMetricKey && <MetricIcon metricKey={insight.xMetricKey} />}
+          <Text
+            fontSize="sm"
+            fontWeight="500"
+            color={labelColor}
+            overflow="hidden"
+            textOverflow="ellipsis"
+            whiteSpace="nowrap"
+          >
+            {insight.xLabel}
+          </Text>
+        </Flex>
+        {variant === 'emerging' ? (
+          <Flex align="center" gap={1} lineHeight="tight">
+            <Text fontSize="xs" color="sage.400" flexShrink={0}>
+              {insight.lag === 1 ? 'prev. day →' : '→'}
+            </Text>
+            <MetricIcon metricKey={insight.yMetricKey} />
+            <Text
+              fontSize="xs"
+              color="sage.400"
+              overflow="hidden"
+              textOverflow="ellipsis"
+              whiteSpace="nowrap"
+            >
+              {insight.yLabel}
+            </Text>
+          </Flex>
+        ) : (
+          insight.lag === 1 && (
+            <Text fontSize="xs" color="sage.400" lineHeight="tight">
+              prev. day
+            </Text>
+          )
+        )}
+      </Box>
+
+      {/* Gradient pill — grows with |r|, capped so row doesn't stretch too wide */}
+      <Box flex={1} minW={0} maxW="180px">
         <Box
-          key={i}
-          w="7px"
-          h="7px"
+          h="8px"
+          w={`${Math.max(absR * 100, 4)}%`}
           borderRadius="full"
-          bg={i < filled ? color : 'sage.150'}
+          style={{ background: pillGradient }}
         />
-      ))}
+      </Box>
+
+      {/* direction arrow + r value */}
+      <Flex align="center" gap={0.5} flexShrink={0} w="52px" justifyContent="flex-end">
+        {insight.direction !== null && variant !== 'emerging' && (
+          insight.direction === 'positive'
+            ? <ArrowUp size={11} color="var(--chakra-colors-green-500)" />
+            : <ArrowDown size={11} color="var(--chakra-colors-red-500)" />
+        )}
+        <Text
+          fontSize="xs"
+          color="sage.500"
+          fontFamily="mono"
+        >
+          {rFormatted}
+        </Text>
+      </Flex>
+
+      {/* entries needed — emerging only, only shown when close enough to be motivating */}
+      {variant === 'emerging' &&
+        insight.entriesNeeded !== null &&
+        insight.entriesNeeded > 0 &&
+        insight.entriesNeeded <= EMERGING_ENTRIES_NEEDED_DISPLAY_MAX && (
+          <Text fontSize="xs" color="sage.400" flexShrink={0}>
+            {insight.entriesNeeded} more
+          </Text>
+        )}
     </Flex>
+  )
+}
+
+const COLLAPSED_LIMIT = 5
+
+const ExpandableInsightList = ({
+  insights,
+  variant = 'confirmed',
+}: {
+  insights: InsightItem[]
+  variant?: CorrelationRowVariant
+}) => {
+  const [expanded, setExpanded] = useState(false)
+  const visible = expanded ? insights : insights.slice(0, COLLAPSED_LIMIT)
+  const hiddenCount = insights.length - COLLAPSED_LIMIT
+
+  return (
+    <VStack gap={0} align="stretch">
+      {visible.map((insight) => (
+        <Box
+          key={`${variant}-${insight.xLabel}-${insight.yLabel}-${insight.lag}`}
+          borderBottom="1px solid"
+          borderColor="sage.100"
+          _last={{ borderBottom: 'none' }}
+        >
+          <CorrelationRow insight={insight} variant={variant} />
+        </Box>
+      ))}
+      {hiddenCount > 0 && (
+        <Box
+          as="button"
+          onClick={() => setExpanded((prev) => !prev)}
+          pt={1.5}
+          pb={0.5}
+          textAlign="left"
+        >
+          <Text fontSize="xs" color="sage.400" _hover={{ color: 'sage.600' }}>
+            {expanded ? 'Show less' : `Show ${hiddenCount} more`}
+          </Text>
+        </Box>
+      )}
+    </VStack>
   )
 }
 
@@ -180,7 +295,7 @@ const Insights = ({ activities, entries }: InsightsProps) => {
     [activities],
   )
 
-  const { confirmedInsights, emergingInsights } = useMemo(() => {
+  const { confirmedByMetric, emergingInsights } = useMemo(() => {
     const metrics = Object.keys(METRIC_LABELS) as MetricKey[]
     const items: InsightItem[] = []
 
@@ -230,9 +345,10 @@ const Insights = ({ activities, entries }: InsightsProps) => {
       }
     }
 
-    // Metric → Metric same-day (unique pairs, i < j)
+    // Metric → Metric same-day (both directions so every group sees its predictors)
     for (let i = 0; i < metrics.length; i++) {
-      for (let j = i + 1; j < metrics.length; j++) {
+      for (let j = 0; j < metrics.length; j++) {
+        if (i === j) continue
         const metricA = metrics[i]
         const metricB = metrics[j]
         const aValues = entriesList.map(
@@ -289,7 +405,8 @@ const Insights = ({ activities, entries }: InsightsProps) => {
           item.pValue !== null &&
           item.pValue < SIGNIFICANCE_ALPHA &&
           !item.activityImbalanced &&
-          item.sampleSize >= MIN_TOTAL_ENTRIES,
+          item.sampleSize >= MIN_TOTAL_ENTRIES &&
+          Math.abs(item.correlation ?? 0) >= MIN_DISPLAY_R,
       )
       .sort(byAbsR)
 
@@ -302,12 +419,26 @@ const Insights = ({ activities, entries }: InsightsProps) => {
         (item) =>
           !confirmedKeys.has(`${item.xLabel}-${item.yLabel}-${item.lag}`) &&
           item.correlation !== null &&
-          Math.abs(item.correlation) >= EMERGING_MIN_R &&
+          Math.abs(item.correlation) >= MIN_DISPLAY_R &&
           item.sampleSize >= 5,
       )
       .sort(byAbsR)
 
-    return { confirmedInsights: confirmed, emergingInsights: emerging }
+    const confirmedByMetric: Partial<Record<MetricKey, InsightItem[]>> = {}
+    for (const metric of Object.keys(METRIC_LABELS) as MetricKey[]) {
+      const group = confirmed.filter((item) => item.yMetricKey === metric)
+      if (group.length > 0) {
+        confirmedByMetric[metric] = group
+      }
+    }
+
+    const emergingInsights = emerging.filter(
+      (item) =>
+        (confirmedByMetric[item.yMetricKey]?.length ?? 0) < EMERGING_HIDE_THRESHOLD &&
+        (item.entriesNeeded === null || item.entriesNeeded <= EMERGING_MAX_ENTRIES_NEEDED),
+    )
+
+    return { confirmedByMetric, emergingInsights }
   }, [activeActivities, entriesList])
 
   if (entriesList.length < MIN_TOTAL_ENTRIES) {
@@ -331,185 +462,6 @@ const Insights = ({ activities, entries }: InsightsProps) => {
     )
   }
 
-  const insightCardKey = (insight: InsightItem) =>
-    `${insight.xMetricKey !== undefined ? 'mm' : 'am'}-${insight.xLabel}-${insight.yLabel}-${insight.lag}`
-
-  const renderInsightCard = (insight: InsightItem) => {
-    const isPositive = insight.direction === 'positive'
-    const accentColor = isPositive
-      ? 'var(--chakra-colors-green-600)'
-      : 'var(--chakra-colors-red-600)'
-    const chipBg = isPositive ? 'green.50' : 'red.50'
-    const borderColor = isPositive ? 'green.200' : 'red.200'
-    const dotColor = isPositive ? 'green.500' : 'red.500'
-    const rFormatted =
-      insight.correlation !== null
-        ? (insight.correlation >= 0 ? '+' : '') + insight.correlation.toFixed(2)
-        : '—'
-    const DirectionIcon = isPositive ? TrendingUp : TrendingDown
-
-    return (
-      <Box
-        key={insightCardKey(insight)}
-        border="1px solid"
-        borderColor={borderColor}
-        borderRadius="lg"
-        p={{ base: 3, md: 4 }}
-        bg={chipBg}
-      >
-        <Flex align="center" gap={2} flexWrap="wrap">
-          <Flex
-            align="center"
-            gap={1}
-            bg="white"
-            border="1px solid"
-            borderColor="sage.200"
-            borderRadius="full"
-            px={2}
-            py={0.5}
-            fontSize="xs"
-            fontWeight="500"
-            color="sage.800"
-          >
-            {insight.xMetricKey && <MetricIcon metricKey={insight.xMetricKey} />}
-            <Text as="span">{insight.xLabel}</Text>
-          </Flex>
-
-          <DirectionIcon size={20} color={accentColor} />
-
-          <Flex
-            align="center"
-            gap={1}
-            bg="white"
-            border="1px solid"
-            borderColor="sage.200"
-            borderRadius="full"
-            px={2}
-            py={0.5}
-            fontSize="xs"
-            fontWeight="500"
-            color="sage.800"
-          >
-            <MetricIcon metricKey={insight.yMetricKey} />
-            <Text as="span">{insight.yLabel}</Text>
-          </Flex>
-
-          <Spacer />
-
-          {insight.strength && (
-            <Flex align="center" gap={1.5}>
-              <StrengthDots strength={insight.strength} color={dotColor} />
-              <Text fontSize="xs" color="sage.500" textTransform="capitalize">
-                {insight.strength.replace('-', ' ')}
-              </Text>
-            </Flex>
-          )}
-        </Flex>
-
-        <Text fontSize="sm" color="sage.800" mt={2}>
-          {insight.sentence}
-        </Text>
-
-        <Flex align="center" gap={3} mt={1.5}>
-          <Text fontSize="xs" color="sage.500">
-            r: {rFormatted} · {insight.sampleSize} samples
-          </Text>
-          {insight.lag === 1 && (
-            <Flex align="center" gap={1}>
-              <Clock size={11} color="var(--chakra-colors-sage-400)" />
-              <Text fontSize="xs" color="sage.400">
-                next-day
-              </Text>
-            </Flex>
-          )}
-        </Flex>
-      </Box>
-    )
-  }
-
-  const renderEmergingCard = (insight: InsightItem) => {
-    const isPositive = insight.direction === 'positive'
-    const accentColor = 'var(--chakra-colors-sage-500)'
-    const rFormatted =
-      insight.correlation !== null
-        ? (insight.correlation >= 0 ? '+' : '') + insight.correlation.toFixed(2)
-        : '—'
-    const DirectionIcon = isPositive ? TrendingUp : TrendingDown
-    const needed = insight.entriesNeeded
-
-    return (
-      <Box
-        key={`emerging-${insightCardKey(insight)}`}
-        border="1px solid"
-        borderColor="sage.200"
-        borderRadius="lg"
-        p={{ base: 3, md: 4 }}
-        bg="sage.50"
-      >
-        <Flex align="center" gap={2} flexWrap="wrap">
-          <Flex
-            align="center"
-            gap={1}
-            bg="white"
-            border="1px solid"
-            borderColor="sage.200"
-            borderRadius="full"
-            px={2}
-            py={0.5}
-            fontSize="xs"
-            fontWeight="500"
-            color="sage.700"
-          >
-            {insight.xMetricKey && <MetricIcon metricKey={insight.xMetricKey} />}
-            <Text as="span">{insight.xLabel}</Text>
-          </Flex>
-
-          <DirectionIcon size={20} color={accentColor} />
-
-          <Flex
-            align="center"
-            gap={1}
-            bg="white"
-            border="1px solid"
-            borderColor="sage.200"
-            borderRadius="full"
-            px={2}
-            py={0.5}
-            fontSize="xs"
-            fontWeight="500"
-            color="sage.700"
-          >
-            <MetricIcon metricKey={insight.yMetricKey} />
-            <Text as="span">{insight.yLabel}</Text>
-          </Flex>
-
-          <Spacer />
-
-          {insight.lag === 1 && (
-            <Flex align="center" gap={1}>
-              <Clock size={11} color="var(--chakra-colors-sage-400)" />
-              <Text fontSize="xs" color="sage.400">
-                next-day
-              </Text>
-            </Flex>
-          )}
-        </Flex>
-
-        <Flex align="center" gap={3} mt={2}>
-          <Text fontSize="xs" color="sage.500">
-            Early signal · r: {rFormatted} · {insight.sampleSize} samples
-          </Text>
-        </Flex>
-
-        {needed !== null && needed > 0 && (
-          <Text fontSize="xs" color="sage.500" mt={0.5}>
-            {needed} more {needed === 1 ? 'entry' : 'entries'} to confirm
-          </Text>
-        )}
-      </Box>
-    )
-  }
-
   return (
     <Box
       bg="white"
@@ -523,33 +475,54 @@ const Insights = ({ activities, entries }: InsightsProps) => {
         Insights
       </Heading>
 
-      {confirmedInsights.length === 0 && emergingInsights.length === 0 ? (
+      {Object.keys(confirmedByMetric).length === 0 &&
+      emergingInsights.length === 0 ? (
         <Text fontSize="sm" color="sage.500">
           No patterns detected yet. Keep logging entries.
         </Text>
       ) : (
         <VStack gap={5} align="stretch">
-          {confirmedInsights.length > 0 && (
-            <VStack gap={3} align="stretch">
-              {confirmedInsights.map(renderInsightCard)}
-            </VStack>
-          )}
+          {(Object.keys(METRIC_LABELS) as MetricKey[])
+            .filter((metric) => (confirmedByMetric[metric]?.length ?? 0) > 0)
+            .map((metric) => (
+              <Box key={metric}>
+                <Flex
+                  align="center"
+                  gap={1.5}
+                  mb={1}
+                  pb={3}
+                  borderBottom="1px solid"
+                  borderColor="sage.200"
+                >
+                  <MetricIcon metricKey={metric} />
+                  <Text
+                    fontSize="md"
+                    fontWeight="600"
+                    color="sage.700"
+                    textTransform="uppercase"
+                  >
+                    What affects your {METRIC_LABELS[metric]}?
+                  </Text>
+                </Flex>
+                <ExpandableInsightList insights={confirmedByMetric[metric]!} />
+              </Box>
+            ))}
 
           {emergingInsights.length > 0 && (
             <Box>
               <Text
-                fontSize="xs"
+                fontSize="sm"
                 fontWeight="600"
                 color="sage.500"
                 textTransform="uppercase"
-                letterSpacing="0.08em"
-                mb={2}
+                mb={1}
+                pb={1.5}
+                borderBottom="1px solid"
+                borderColor="sage.200"
               >
                 Emerging patterns
               </Text>
-              <VStack gap={3} align="stretch">
-                {emergingInsights.map(renderEmergingCard)}
-              </VStack>
+              <ExpandableInsightList insights={emergingInsights} variant="emerging" />
             </Box>
           )}
         </VStack>
